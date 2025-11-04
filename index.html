@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Tracker</title>
+    <style>
+        /* --- 1. CSS & Layouting --- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f4f4f4;
+            display: grid;
+            place-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .task-app {
+            width: 100%;
+            max-width: 450px;
+            background: #fff;
+            border: 2px solid #000;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .task-app h1 {
+            text-align: left;
+            margin-top: 0;
+            margin-bottom: 20px;
+            color: #111;
+        }
+
+        /* Form Input */
+        #task-form {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        #task-input {
+            flex-grow: 1; /* Mengisi sisa ruang */
+            padding: 12px 15px;
+            font-size: 1em;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+        }
+        
+        #task-input:focus {
+            outline: none;
+            border-color: #000;
+        }
+
+        #add-task-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 15px;
+            background: #000;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.2em;
+        }
+
+        /* Daftar Tugas */
+        #task-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .task-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 5px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .task-item:last-child {
+            border-bottom: none;
+        }
+
+        .task-item input[type="checkbox"] {
+            /* Perbesar checkbox agar mudah diklik */
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .task-text {
+            flex-grow: 1;
+            font-size: 1em;
+            color: #333;
+        }
+
+        /* Saat selesai */
+        .task-item.completed .task-text {
+            text-decoration: line-through;
+            color: #888;
+        }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 5px;
+        }
+        
+        .delete-btn svg {
+            width: 18px;
+            height: 18px;
+            fill: #888;
+        }
+        
+        .delete-btn:hover svg {
+            fill: #d9534f;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- --- 2. HTML --- -->
+    <main class="task-app">
+        <h1>Task Tracker</h1>
+        
+        <!-- Form untuk menambah task (menangani 'Enter') -->
+        <form id="task-form">
+            <input 
+                type="text" 
+                id="task-input" 
+                placeholder="Start writing and press enter..."
+                autocomplete="off"
+            >
+            <button id="add-task-btn" type="submit" aria-label="Add task">
+                <!-- Ikon "Enter" -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19.002 3h-14c-1.103 0-2 .897-2 2v14c0 1.103.897 2 2 2h14c1.103 0 2-.897 2-2V5c0-1.103-.897-2-2-2zm-9.002 12.071L6.929 12l3.071-3.071-1.414-1.414L3.086 12.929c-.39.39-.39 1.023 0 1.414l5.414 5.414 1.414-1.414-3.001-3.001h9.088v-2H8.586l.414-.414z"></path></svg>
+            </button>
+        </form>
+        
+        <!-- Daftar <ul> ini akan diisi oleh JavaScript -->
+        <ul id="task-list"></ul>
+    </main>
+
+    <!-- --- 3. JavaScript --- -->
+    <script>
+        // --- 1. Dapatkan Elemen DOM ---
+        const taskForm = document.getElementById('task-form');
+        const taskInput = document.getElementById('task-input');
+        const taskList = document.getElementById('task-list');
+
+        // --- 2. "Single Source of Truth" ---
+        // Array objek yang menyimpan semua data task
+        let tasks = [];
+
+        // --- 3. FUNGSI RENDER UTAMA ---
+        // Sesuai permintaan: menghapus DOM dan render ulang dari array
+        function renderTasks() {
+            // 1. Hapus semua task yang ada di DOM
+            taskList.innerHTML = '';
+            
+            // 2. Sortir array: task yang belum selesai (false=0) di atas,
+            //    task yang sudah selesai (true=1) di bawah.
+            const sortedTasks = [...tasks].sort((a, b) => a.completed - b.completed);
+
+            // 3. Loop (ulangi) array yang sudah disortir dan buat elemen DOM
+            sortedTasks.forEach(task => {
+                // Buat <li>
+                const li = document.createElement('li');
+                li.className = 'task-item';
+                li.dataset.id = task.id; // Simpan ID di elemen
+                
+                // Tambahkan kelas 'completed' jika task selesai
+                if (task.completed) {
+                    li.classList.add('completed');
+                }
+
+                // Buat Checkbox
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = task.completed;
+                checkbox.addEventListener('change', () => toggleTask(task.id));
+
+                // Buat Teks Task
+                const textSpan = document.createElement('span');
+                textSpan.className = 'task-text';
+                textSpan.textContent = task.description;
+
+                // Buat Tombol Delete
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'delete-btn';
+                deleteBtn.setAttribute('aria-label', 'Delete task');
+                deleteBtn.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                        <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"></path>
+                    </svg>
+                `;
+                deleteBtn.addEventListener('click', () => deleteTask(task.id));
+                
+                // Masukkan semua elemen ke dalam <li>
+                li.append(checkbox, textSpan, deleteBtn);
+                
+                // Masukkan <li> ke dalam <ul>
+                taskList.appendChild(li);
+            });
+        }
+
+        // --- 4. FUNGSI-FUNGSI AKSI (Manipulasi Array) ---
+        
+        // Fungsi untuk menambah task baru
+        function addTask(description) {
+            // Buat objek task baru
+            const newTask = {
+                id: Date.now(), // ID unik berdasarkan waktu
+                description: description,
+                completed: false
+            };
+            
+            // Tambahkan ke array 'tasks'
+            tasks.push(newTask);
+            
+            // Panggil renderTasks() untuk update UI
+            renderTasks();
+        }
+
+        // Fungsi untuk menghapus task
+        function deleteTask(id) {
+            // Buat array baru tanpa task yang memiliki ID tersebut
+            tasks = tasks.filter(task => task.id !== id);
+            
+            // Panggil renderTasks() untuk update UI
+            renderTasks();
+        }
+
+        // Fungsi untuk mengubah status completed
+        function toggleTask(id) {
+            // Cari task di dalam array
+            const task = tasks.find(task => task.id === id);
+            
+            if (task) {
+                // Balik status completed
+                task.completed = !task.completed;
+            }
+            
+            // Panggil renderTasks() untuk update UI
+            renderTasks();
+        }
+
+        // --- 5. Event Listener untuk Form ---
+        taskForm.addEventListener('submit', (e) => {
+            // Mencegah halaman refresh saat submit form
+            e.preventDefault(); 
+            
+            const description = taskInput.value.trim(); // Ambil & bersihkan teks
+            
+            if (description) {
+                addTask(description);
+                taskInput.value = ''; // Kosongkan input
+            }
+        });
+
+        // --- 6. Render Awal ---
+        // Panggil renderTasks() sekali saat halaman dimuat
+        renderTasks();
+
+    </script>
+
+</body>
+</html>
